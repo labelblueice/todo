@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="A beautiful, feature-rich todo app" />
+<title>Todo — focus on what matters</title>
+<style>
+  :root {
+    --bg: #0b0e1a;
+    --bg-grad-a: #1c2140;
+    --bg-grad-b: #0b0e1a;
+    --panel: rgba(255,255,255,.045);
+    --panel-solid: #161a2c;
+    --panel-hover: rgba(255,255,255,.08);
+    --border: rgba(255,255,255,.09);
+    --text: #edf0ff;
+    --muted: #8f97b8;
+    --accent: #7c9aff;
+    --accent-2: #b46bff;
+    --danger: #ff6b81;
+    --ok: #4ade80;
+    --amber: #fbbf24;
+    --shadow: 0 24px 60px rgba(0,0,0,.45);
+    --radius: 18px;
+  }
+  html[data-theme="light"] {
+    --bg: #eef1fb;
+    --bg-grad-a: #dfe6ff;
+    --bg-grad-b: #f6f7ff;
+    --panel: rgba(255,255,255,.75);
+    --panel-solid: #ffffff;
+    --panel-hover: rgba(20,30,80,.06);
+    --border: rgba(30,40,90,.12);
+    --text: #1c2137;
+    --muted: #626b90;
+    --shadow: 0 24px 60px rgba(40,60,120,.14);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background: radial-gradient(1100px 700px at 15% -10%, var(--bg-grad-a) 0%, var(--bg-grad-b) 60%);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 40px 16px 60px;
+    transition: background .35s ease, color .35s ease;
+  }
+  .app { width: 100%; max-width: 620px; }
+
+  /* ---------- Header ---------- */
+  header.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 22px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 2rem;
+    letter-spacing: -.03em;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .subtitle { color: var(--muted); font-size: .9rem; margin: 6px 0 0; }
+  .icon-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    width: 42px; height: 42px;
+    border-radius: 12px;
+    display: grid; place-items: center;
+    cursor: pointer;
+    transition: transform .15s ease, background .2s ease;
+  }
+  .icon-btn:hover { background: var(--panel-hover); transform: translateY(-1px); }
+  .icon-btn svg { width: 18px; height: 18px; }
+
+  /* ---------- Card ---------- */
+  .card {
+    background: var(--panel);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    box-shadow: var(--shadow);
+  }
+
+  /* ---------- Composer ---------- */
+  .composer { display: flex; flex-direction: column; gap: 10px; }
+  .composer .row1 { display: flex; gap: 8px; }
+  #new-text {
+    flex: 1;
+    padding: 13px 15px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--panel-solid);
+    color: var(--text);
+    font-size: 1rem;
+    outline: none;
+    transition: border-color .2s ease, box-shadow .2s ease;
+  }
+  #new-text:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .composer .row2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  select, input[type="date"] {
+    padding: 9px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel-solid);
+    color: var(--text);
+    font-size: .87rem;
+    outline: none;
+  }
+  select:focus, input[type="date"]:focus { border-color: var(--accent); }
+  input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(var(--cal-invert, 0)); }
+  html[data-theme="dark"] { --cal-invert: 1; }
+  .add-btn {
+    margin-left: auto;
+    border: none;
+    border-radius: 12px;
+    padding: 11px 22px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: #fff;
+    font-weight: 700;
+    font-size: .95rem;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    transition: filter .15s ease, transform .15s ease;
+  }
+  .add-btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  .add-btn:active { transform: translateY(0); }
+
+  /* ---------- Toolbar ---------- */
+  .toolbar { display: flex; gap: 8px; margin: 16px 0 4px; align-items: center; flex-wrap: wrap; }
+  .search-wrap { position: relative; flex: 1; min-width: 170px; }
+  .search-wrap svg {
+    position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+    width: 15px; height: 15px; color: var(--muted); pointer-events: none;
+  }
+  #search {
+    width: 100%;
+    padding: 9px 12px 9px 34px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--panel-solid);
+    color: var(--text);
+    font-size: .88rem;
+    outline: none;
+  }
+  #search:focus { border-color: var(--accent); }
+  .chip {
+    background: var(--panel-solid);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: .82rem;
+    font-weight: 650;
+    cursor: pointer;
+    transition: all .18s ease;
+  }
+  .chip:hover { color: var(--text); }
+  .chip.active { color: #fff; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-color: transparent; }
+  .chip .n { opacity: .65; font-weight: 500; margin-left: 3px; }
+  .ghost-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-size: .82rem;
+    font-weight: 550;
+    cursor: pointer;
+    transition: all .18s ease;
+  }
+  .ghost-btn:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
+  .ghost-btn:disabled { opacity: .4; cursor: default; }
+
+  /* ---------- Progress ---------- */
+  .progress-wrap { margin: 14px 2px 6px; }
+  .progress-head { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); margin-bottom: 7px; }
+  .progress-head strong { color: var(--text); }
+  .bar { height: 8px; border-radius: 99px; background: var(--panel-hover); overflow: hidden; border: 1px solid var(--border); }
+  .bar > div {
+    height: 100%;
+    width: 0;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transition: width .45s cubic-bezier(.22,1,.36,1);
+  }
+
+  /* ---------- List ---------- */
+  ul#list { list-style: none; margin: 6px 0 0; padding: 0; }
+  li.todo {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 13px 6px 13px 10px;
+    border-bottom: 1px solid var(--border);
+    border-radius: 10px;
+    transition: background .18s ease, opacity .25s ease, transform .25s ease;
+    animation: pop .25s ease;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  li.todo:hover { background: var(--panel-hover); }
+  li.todo.dragging { opacity: .35; }
+  li.todo.done .title { color: var(--muted); text-decoration: line-through; }
+  .handle {
+    cursor: grab;
+    color: var(--muted);
+    background: none; border: none;
+    padding: 8px 2px 8px 0;
+    line-height: 1;
+    user-select: none;
+  }
+  .handle:active { cursor: grabbing; }
+  .check {
+    width: 23px; height: 23px;
+    border-radius: 50%;
+    border: 2px solid var(--muted);
+    background: transparent;
+    padding: 0;
+    margin: 3px 10px 0 0;
+    flex-shrink: 0;
+    cursor: pointer;
+    display: grid; place-items: center;
+    transition: all .18s ease;
+  }
+  .check:hover { border-color: var(--ok); transform: scale(1.08); }
+  .check svg { width: 12px; height: 12px; color: #0b0e1a; opacity: 0; transform: scale(.4); transition: all .18s ease; }
+  .todo.done .check { background: var(--ok); border-color: var(--ok); }
+  .todo.done .check svg { opacity: 1; transform: scale(1); }
+  .content { flex: 1; min-width: 0; padding-top: 1px; }
+  .title { font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; }
+  .meta { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; align-items: center; }
+  .pill {
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .pill.high   { color: #ff6b81; border-color: color-mix(in srgb, #ff6b81 45%, transparent); background: color-mix(in srgb, #ff6b81 12%, transparent); }
+  .pill.medium { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); background: color-mix(in srgb, var(--amber) 12%, transparent); }
+  .pill.low    { color: #7dd3fc; border-color: color-mix(in srgb, #7dd3fc 45%, transparent); background: color-mix(in srgb, #7dd3fc 12%, transparent); }
+  .pill.due    { color: var(--muted); }
+  .pill.due.today { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); background: color-mix(in srgb, var(--amber) 12%, transparent); }
+  .pill.due.overdue { color: #ff6b81; border-color: color-mix(in srgb, #ff6b81 45%, transparent); background: color-mix(in srgb, #ff6b81 12%, transparent); }
+  .actions { display: flex; gap: 2px; flex-shrink: 0; }
+  .actions .icon-btn { background: none; border: none; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); }
+  .actions .icon-btn:hover { background: var(--panel-hover); color: var(--text); transform: none; }
+  .actions .icon-btn.del:hover { color: var(--danger); }
+  .actions .icon-btn.confirming { color: var(--danger); background: color-mix(in srgb, var(--danger) 15%, transparent); }
+
+  /* ---------- Inline editor ---------- */
+  .editor { margin-top: 9px; display: flex; flex-direction: column; gap: 8px; }
+  .editor input[type="text"] {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--accent);
+    background: var(--panel-solid);
+    color: var(--text);
+    font-size: .97rem;
+    outline: none;
+  }
+  .editor .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .editor .row .spacer { flex: 1; }
+  .mini-btn {
+    border: 1px solid var(--border);
+    background: var(--panel-solid);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mini-btn.primary { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff; border-color: transparent; }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 34px 10px 24px;
+    font-size: .95rem;
+  }
+  .empty .big { font-size: 2rem; display: block; margin-bottom: 8px; }
+  .celebrate {
+    text-align: center;
+    padding: 18px 10px;
+    color: var(--ok);
+    font-weight: 650;
+  }
+
+  /* ---------- Footer ---------- */
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted);
+    font-size: .8rem;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .foot .links { display: flex; gap: 6px; }
+  .foot button {
+    background: none; border: none; color: var(--muted);
+    font-size: .8rem; cursor: pointer; padding: 4px 6px; border-radius: 6px;
+    text-decoration: underline dotted;
+  }
+  .foot button:hover { color: var(--accent); }
+
+  /* ---------- Toast ---------- */
+  #toast {
+    position: fixed;
+    left: 50%; bottom: 26px;
+    transform: translate(-50%, 20px);
+    background: var(--panel-solid);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 16px;
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    font-size: .88rem;
+    display: flex; align-items: center; gap: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all .25s ease;
+    max-width: min(92vw, 480px);
+    z-index: 50;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  #toast button {
+    background: none; border: none; color: var(--accent);
+    font-weight: 700; cursor: pointer; font-size: .88rem; padding: 2px 4px;
+  }
+
+  .hint { text-align: center; color: var(--muted); font-size: .74rem; margin-top: 16px; }
+  kbd {
+    font-family: inherit;
+    background: var(--panel-hover);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-size: .72rem;
+  }
+</style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <h1>Todos</h1>
+        <p class="subtitle" id="greeting"></p>
+      </div>
+      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme" title="Toggle theme">
+        <svg id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </header>
+
+    <section class="card">
+      <!-- Composer -->
+      <form class="composer" id="new-todo" autocomplete="off">
+        <div class="row1">
+          <input type="text" id="new-text" placeholder="What needs to be done?" aria-label="New todo" maxlength="300" />
+        </div>
+        <div class="row2">
+          <select id="new-priority" aria-label="Priority">
+            <option value="">No priority</option>
+            <option value="high">🔴 High</option>
+            <option value="medium">🟡 Medium</option>
+            <option value="low">🔵 Low</option>
+          </select>
+          <input type="date" id="new-due" aria-label="Due date" />
+          <button class="add-btn" type="submit">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Add
+          </button>
+        </div>
+      </form>
+
+      <!-- Toolbar -->
+      <div class="toolbar">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="text" id="search" placeholder="Search…  (press /)" aria-label="Search todos" />
+        </div>
+        <button class="chip active" data-filter="all">All<span class="n" data-count="all"></span></button>
+        <button class="chip" data-filter="active">Active<span class="n" data-count="active"></span></button>
+        <button class="chip" data-filter="done">Done<span class="n" data-count="done"></span></button>
+        <select id="sort" aria-label="Sort order">
+          <option value="manual">↕ Manual</option>
+          <option value="created">🕒 Newest</option>
+          <option value="due">📅 Due date</option>
+          <option value="priority">⚡ Priority</option>
+        </select>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-wrap">
+        <div class="progress-head">
+          <span><strong id="stats-done">0</strong> of <strong id="stats-total">0</strong> complete</span>
+          <span id="stats-pct">0%</span>
+        </div>
+        <div class="bar"><div id="bar-fill"></div></div>
+      </div>
+
+      <!-- List -->
+      <ul id="list"></ul>
+      <div class="empty" id="empty" hidden>
+        <span class="big">🗒️</span>
+        <span id="empty-text">Nothing here yet. Add a todo above.</span>
+      </div>
+      <div class="celebrate" id="celebrate" hidden>🎉 All done — inbox zero!</div>
+
+      <!-- Footer -->
+      <div class="foot">
+        <span id="foot-left"></span>
+        <div class="links">
+          <button id="export" type="button">Export</button>
+          <button id="import" type="button">Import</button>
+          <button id="clear-done" type="button">Clear done</button>
+        </div>
+      </div>
+      <input type="file" id="import-file" accept="application/json,.json" hidden />
+    </section>
+
+    <p class="hint"><kbd>/</kbd> search &nbsp;·&nbsp; <kbd>double-click</kbd> a todo to edit &nbsp;·&nbsp; <kbd>drag</kbd> the handle to reorder</p>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-action" hidden>Undo</button></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const KEY = "todo-app.items.v2";
+  const THEME_KEY = "todo-app.theme";
+
+  const $ = (s) => document.querySelector(s);
+  const list = $("#list");
+  const emptyBox = $("#empty");
+  const emptyText = $("#empty-text");
+  const celebrate = $("#celebrate");
+  const toast = $("#toast");
+  const toastMsg = $("#toast-msg");
+  const toastAction = $("#toast-action");
+
+  const state = {
+    todos: load(),
+    filter: "all",
+    query: "",
+    sort: "manual",
+    editingId: null,
+    confirmingDeleteId: null,
+  };
+
+  /* ---------- persistence ---------- */
+  function load() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (!Array.isArray(parsed)) return seed();
+      return parsed.filter((t) => t && t.id && typeof t.text === "string");
+    } catch { return seed(); }
+  }
+  function seed() {
+    // friendly first-run sample data
+    const today = new Date();
+    const iso = (d) => d.toISOString().slice(0, 10);
+    const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
+    return [
+      { id: uid(), text: "Welcome! Double-click me to edit ✏️", done: false, priority: "", due: null, created: Date.now() },
+      { id: uid(), text: "Try the filters, search and drag-and-drop", done: false, priority: "medium", due: iso(tomorrow), created: Date.now() - 1 },
+      { id: uid(), text: "Delete me when you're done exploring 🗑", done: false, priority: "", due: iso(today), created: Date.now() - 2 },
+    ];
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state.todos)); }
+    catch (e) { console.error("save failed", e); }
+  }
+  function uid() {
+    return (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
+  }
+
+  /* ---------- theme ---------- */
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    $("#icon-moon").style.display = theme === "light" ? "" : "none";
+    $("#icon-sun").style.display = theme === "light" ? "none" : "";
+    try { localStorage.setItem(THEME_KEY, theme); } catch {}
+  }
+  applyTheme((() => {
+    try {
+      const t = localStorage.getItem(THEME_KEY);
+      if (t === "light" || t === "dark") return t;
+    } catch {}
+    return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  })());
+  $("#theme-toggle").addEventListener("click", () =>
+    applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
+
+  /* ---------- helpers ---------- */
+  const PRIORITY_ORDER = { high: 0, medium: 1, low: 2, "": 3 };
+  const todayISO = () => new Date().toISOString().slice(0, 10);
+
+  function fmtDue(isoDate) {
+    const [y, m, d] = isoDate.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+  function dueStatus(isoDate) {
+    if (!isoDate) return null;
+    if (isoDate < todayISO()) return "overdue";
+    if (isoDate === todayISO()) return "today";
+    return "upcoming";
+  }
+
+  function visibleTodos() {
+    let out = state.todos.slice();
+    const q = state.query.trim().toLowerCase();
+    if (q) out = out.filter((t) => t.text.toLowerCase().includes(q));
+    if (state.filter === "active") out = out.filter((t) => !t.done);
+    else if (state.filter === "done") out = out.filter((t) => t.done);
+
+    switch (state.sort) {
+      case "created":
+        out.sort((a, b) => b.created - a.created);
+        break;
+      case "due":
+        out.sort((a, b) => (a.due ?? "9999") .localeCompare(b.due ?? "9999") || b.created - a.created);
+        break;
+      case "priority":
+        out.sort((a, b) =>
+          PRIORITY_ORDER[a.priority ?? ""] - PRIORITY_ORDER[b.priority ?? ""] ||
+          b.created - a.created);
+        break;
+      default: break; // manual: keep array order
+    }
+    return out;
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    const items = visibleTodos();
+    list.innerHTML = "";
+    celebrate.hidden = !(state.todos.length > 0 && state.todos.every((t) => t.done));
+    emptyBox.hidden = items.length > 0;
+    if (!items.length) {
+      emptyText.textContent = state.query.trim()
+        ? `No results for “${state.query.trim()}”`
+        : state.filter === "done" ? "No completed todos yet."
+        : state.filter === "active" ? "No active todos — nice! 🎉"
+        : "Nothing here yet. Add a todo above.";
+    }
+
+    for (const todo of items) list.appendChild(todoRow(todo));
+
+    // counts
+    const total = state.todos.length;
+    const doneCount = state.todos.filter((t) => t.done).length;
+    const activeCount = total - doneCount;
+    document.querySelector('[data-count="all"]').textContent = total ? ` ${total}` : "";
+    document.querySelector('[data-count="active"]').textContent = activeCount ? ` ${activeCount}` : "";
+    document.querySelector('[data-count="done"]').textContent = doneCount ? ` ${doneCount}` : "";
+
+    // progress
+    const pct = total ? Math.round((doneCount / total) * 100) : 0;
+    $("#stats-done").textContent = doneCount;
+    $("#stats-total").textContent = total;
+    $("#stats-pct").textContent = pct + "%";
+    $("#bar-fill").style.width = pct + "%";
+    $("#clear-done").disabled = doneCount === 0;
+
+    $("#foot-left").textContent = total
+      ? `${activeCount} active · ${doneCount} done`
+      : "No todos yet";
+
+    $("#sort").value = state.sort;
+  }
+
+  function todoRow(todo) {
+    const li = document.createElement("li");
+    li.className = "todo" + (todo.done ? " done" : "");
+    li.dataset.id = todo.id;
+    li.draggable = state.sort === "manual" && state.editingId !== todo.id;
+
+    // drag handle
+    const handle = document.createElement("span");
+    handle.className = "handle";
+    handle.textContent = "⋮⋮";
+    handle.title = "Drag to reorder";
+    if (!li.draggable) handle.style.visibility = "hidden";
+
+    // checkbox
+    const check = document.createElement("button");
+    check.type = "button";
+    check.className = "check";
+    check.setAttribute("aria-label", todo.done ? "Mark as active" : "Mark as done");
+    check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+    check.addEventListener("click", () => toggle(todo.id));
+
+    // content
+    const content = document.createElement("div");
+    content.className = "content";
+
+    const title = document.createElement("div");
+    title.className = "title";
+    title.textContent = todo.text;
+    title.addEventListener("dblclick", () => startEdit(todo.id));
+    content.appendChild(title);
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    if (todo.priority) {
+      const p = document.createElement("span");
+      p.className = "pill " + todo.priority;
+      p.textContent = todo.priority;
+      meta.appendChild(p);
+    }
+    if (todo.due) {
+      const st = dueStatus(todo.due);
+      const d = document.createElement("span");
+      d.className = "pill due" + (st === "today" ? " today" : st === "overdue" && !todo.done ? " overdue" : "");
+      d.textContent = (st === "overdue" ? "⚠ Overdue · " : st === "today" ? "Today · " : "📅 ") + fmtDue(todo.due);
+      meta.appendChild(d);
+    }
+    if (meta.children.length) content.appendChild(meta);
+
+    // inline editor
+    if (state.editingId === todo.id) {
+      content.appendChild(editor(todo));
+      title.style.display = "none";
+      meta.style.display = "none";
+    }
+
+    // actions
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    const editBtn = actionBtn("✎", "Edit todo", () => startEdit(todo.id));
+    const delBtn = actionBtn("🗑", "Delete todo", () => requestDelete(todo.id), "del");
+    if (state.confirmingDeleteId === todo.id) {
+      delBtn.classList.add("confirming");
+      delBtn.textContent = "✕";
+      delBtn.title = "Click again to delete";
+      delBtn.setAttribute("aria-label", "Confirm delete");
+    }
+    actions.append(editBtn, delBtn);
+
+    li.append(handle, check, content, actions);
+
+    // drag & drop
+    li.addEventListener("dragstart", (e) => {
+      li.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      try { e.dataTransfer.setData("text/plain", todo.id); } catch {}
+    });
+    li.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      const dragged = list.querySelector(".dragging");
+      if (!dragged || dragged === li) return;
+      const rect = li.getBoundingClientRect();
+      const after = e.clientY > rect.top + rect.height / 2;
+      list.insertBefore(dragged, after ? li.nextSibling : li);
+    });
+    li.addEventListener("dragend", commitDrag);
+
+    return li;
+  }
+
+  function actionBtn(text, label, onClick, extraClass = "") {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "icon-btn " + extraClass;
+    b.textContent = text;
+    b.title = label;
+    b.setAttribute("aria-label", label);
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function editor(todo) {
+    const box = document.createElement("div");
+    box.className = "editor";
+
+    const text = document.createElement("input");
+    text.type = "text";
+    text.value = todo.text;
+    text.maxLength = 300;
+    text.setAttribute("aria-label", "Edit todo text");
+
+    const row = document.createElement("div");
+    row.className = "row";
+    const pri = document.createElement("select");
+    pri.innerHTML = '<option value="">No priority</option><option value="high">🔴 High</option><option value="medium">🟡 Medium</option><option value="low">🔵 Low</option>';
+    pri.value = todo.priority || "";
+    const due = document.createElement("input");
+    due.type = "date";
+    due.value = todo.due || "";
+    const spacer = document.createElement("span");
+    spacer.className = "spacer";
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "mini-btn";
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => { state.editingId = null; render(); });
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "mini-btn primary";
+    saveBtn.textContent = "Save";
+    saveBtn.addEventListener("click", () => commitEdit(todo.id, text.value, pri.value, due.value));
+    row.append(pri, due, spacer, cancel, saveBtn);
+    box.append(text, row);
+
+    text.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); commitEdit(todo.id, text.value, pri.value, due.value); }
+      if (e.key === "Escape") { state.editingId = null; render(); }
+    });
+    setTimeout(() => { text.focus(); text.select(); }, 0);
+    return box;
+  }
+
+  /* ---------- mutations ---------- */
+  function toggle(id) {
+    const t = state.todos.find((x) => x.id === id);
+    if (!t) return;
+    t.done = !t.done;
+    if (t.done && t.due && t.due < todayISO()) t.due = null; // completed: drop stale due date
+    save(); render();
+  }
+
+  function requestDelete(id) {
+    if (state.confirmingDeleteId === id) {
+      const idx = state.todos.findIndex((t) => t.id === id);
+      const [removed] = state.todos.splice(idx, 1);
+      state.confirmingDeleteId = null;
+      save(); render();
+      showToast(`Deleted “${truncate(removed.text)}”`, () => {
+        state.todos.splice(Math.min(idx, state.todos.length), 0, removed);
+        save(); render();
+      });
+    } else {
+      state.confirmingDeleteId = id;
+      render();
+      setTimeout(() => {
+        if (state.confirmingDeleteId === id) { state.confirmingDeleteId = null; render(); }
+      }, 2500);
+    }
+  }
+
+  function startEdit(id) {
+    state.editingId = id;
+    state.confirmingDeleteId = null;
+    render();
+  }
+
+  function commitEdit(id, text, priority, due) {
+    const t = state.todos.find((x) => x.id === id);
+    text = (text || "").trim();
+    if (!t || !text) { state.editingId = null; render(); return; }
+    t.text = text;
+    t.priority = priority || "";
+    t.due = due || null;
+    state.editingId = null;
+    save(); render();
+  }
+
+  function commitDrag() {
+    const dragged = list.querySelector(".dragging");
+    if (dragged) dragged.classList.remove("dragging");
+    const order = Array.from(list.querySelectorAll("li[data-id]")).map((n) => n.dataset.id);
+    const map = new Map(state.todos.map((t) => [t.id, t]));
+    const next = order.map((id) => map.get(id)).filter(Boolean);
+    for (const t of state.todos) if (!next.includes(t)) next.push(t); // safety net
+    state.todos = next;
+    save(); render();
+  }
+
+  /* ---------- toast ---------- */
+  let toastTimer = null;
+  function showToast(msg, onUndo) {
+    toastMsg.textContent = msg;
+    toastAction.hidden = !onUndo;
+    toastAction.onclick = null;
+    if (onUndo) {
+      toastAction.onclick = () => { onUndo(); hideToast(); };
+    }
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 5000);
+  }
+  function hideToast() {
+    toast.classList.remove("show");
+    clearTimeout(toastTimer);
+  }
+  const truncate = (s) => (s.length > 24 ? s.slice(0, 24) + "…" : s);
+
+  /* ---------- events ---------- */
+  $("#new-todo").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const textEl = $("#new-text");
+    const text = textEl.value.trim();
+    if (!text) return;
+    state.todos.unshift({
+      id: uid(),
+      text,
+      done: false,
+      priority: $("#new-priority").value,
+      due: $("#new-due").value || null,
+      created: Date.now(),
+    });
+    textEl.value = "";
+    $("#new-due").value = "";
+    save(); render();
+    textEl.focus();
+  });
+
+  document.querySelectorAll(".chip[data-filter]").forEach((chip) =>
+    chip.addEventListener("click", () => {
+      state.filter = chip.dataset.filter;
+      document.querySelectorAll(".chip[data-filter]").forEach((c) => c.classList.toggle("active", c === chip));
+      render();
+    }));
+
+  $("#search").addEventListener("input", (e) => {
+    state.query = e.target.value;
+    render();
+  });
+
+  $("#sort").addEventListener("change", (e) => {
+    state.sort = e.target.value;
+    render();
+  });
+
+  $("#clear-done").addEventListener("click", () => {
+    const removed = state.todos.filter((t) => t.done);
+    if (!removed.length) return;
+    state.todos = state.todos.filter((t) => !t.done);
+    save(); render();
+    showToast(`Cleared ${removed.length} completed todo${removed.length > 1 ? "s" : ""}`, () => {
+      state.todos = [...removed, ...state.todos];
+      save(); render();
+    });
+  });
+
+  $("#export").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(state.todos, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `todos-${todayISO()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast("Exported todos.json");
+  });
+
+  $("#import").addEventListener("click", () => $("#import-file").click());
+  $("#import-file").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (!Array.isArray(data)) throw new Error("expected array");
+        const incoming = data
+          .filter((t) => t && typeof t.text === "string")
+          .map((t) => ({
+            id: uid(),
+            text: String(t.text).slice(0, 300),
+            done: !!t.done,
+            priority: ["high", "medium", "low"].includes(t.priority) ? t.priority : "",
+            due: typeof t.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t.due) ? t.due : null,
+            created: Number(t.created) || Date.now(),
+          }));
+        const before = state.todos.length;
+        const existing = new Set(state.todos.map((t) => t.text.toLowerCase()));
+        const fresh = incoming.filter((t) => !existing.has(t.text.toLowerCase()));
+        state.todos = [...fresh, ...state.todos];
+        save(); render();
+        showToast(`Imported ${state.todos.length - before} todo${state.todos.length - before === 1 ? "" : "s"}`);
+      } catch (err) {
+        showToast("Import failed: invalid JSON file");
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+      e.preventDefault();
+      $("#search").focus();
+    }
+    if (e.key === "Escape" && document.activeElement === $("#search")) {
+      $("#search").value = "";
+      state.query = "";
+      render();
+      $("#search").blur();
+    }
+  });
+
+  /* ---------- greeting ---------- */
+  const hour = new Date().getHours();
+  $("#greeting").textContent =
+    hour < 5 ? "Burning the midnight oil 🌙" :
+    hour < 12 ? "Good morning ☀️" :
+    hour < 18 ? "Good afternoon 👋" :
+    "Good evening 🌆";
+
+  render();
+})();
+</script>
+</body>
+</html>
